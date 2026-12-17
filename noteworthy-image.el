@@ -45,6 +45,16 @@ to get a captioned figure instead.  A %% is a literal percent."
   :type 'string
   :group 'noteworthy-image)
 
+(defcustom noteworthy-image-latex-insert-format
+  "\\includegraphics[width=\\linewidth]{%s}"
+  "Format for the inserted call in a LaTeX buffer; %s is the relative path.
+Used instead of `noteworthy-image-insert-format' when the buffer is in
+`noteworthy-latex-mode' or a LaTeX major mode."
+  :type 'string
+  :group 'noteworthy-image)
+
+(declare-function emacs-collab-sync-file "emacs-collab" (file))
+
 (defconst noteworthy-image--types
   '(("image/png"     . "png")
     ("image/jpeg"    . "jpg")
@@ -111,6 +121,18 @@ is what lets `p\=' stay a paste key instead of erroring."
 ;; ------------------------------------------------------------------
 ;; Writing it out
 
+(defun noteworthy-image--latex-p ()
+  "Non-nil if the current buffer is a LaTeX buffer."
+  (or (bound-and-true-p noteworthy-latex-mode)
+      (derived-mode-p 'latex-mode 'LaTeX-mode 'tex-mode 'TeX-mode)))
+
+(defun noteworthy-image--format-call (relative)
+  "The text to insert for the image at RELATIVE, in this buffer's language."
+  (format (if (noteworthy-image--latex-p)
+              noteworthy-image-latex-insert-format
+            noteworthy-image-insert-format)
+          relative))
+
 (defun noteworthy-image--target-dir ()
   "Absolute directory pasted images belong in, for the current buffer."
   (let ((base (if buffer-file-name
@@ -120,9 +142,11 @@ is what lets `p\=' stay a paste key instead of erroring."
 
 ;;;###autoload
 (defun noteworthy-image-paste ()
-  "Save the clipboard image beside this file and insert an `#image()' call.
-The file is named after a hash of its bytes, so pasting the same image
-again reuses the file already there."
+  "Save the clipboard image beside this file and insert a call that shows it.
+In a LaTeX buffer that is `\\includegraphics', else Typst's `#image()'
+\(see `noteworthy-image-latex-insert-format' and
+`noteworthy-image-insert-format').  The file is named after a hash of
+its bytes, so pasting the same image again reuses the file already there."
   (interactive)
   (let ((grabbed (noteworthy-image-grab)))
     (unless grabbed
@@ -144,7 +168,11 @@ again reuses the file already there."
           ;; a compile error in someone else's preview.
           (let ((coding-system-for-write 'binary))
             (write-region data nil path nil 'silent)))
-        (insert (format noteworthy-image-insert-format relative))
+        (insert (noteworthy-image--format-call relative))
+        ;; In a collab mirror the new file goes to the service right away
+        ;; (emacs-collab is optional: no hard dependency).
+        (when (fboundp 'emacs-collab-sync-file)
+          (ignore-errors (emacs-collab-sync-file path)))
         (message "Noteworthy: %s %s (%s)"
                  (if existed "reused" "wrote")
                  relative

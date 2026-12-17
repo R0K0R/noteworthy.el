@@ -665,13 +665,18 @@ Evil binds TAB in its insert state map, which shadows
 
 (define-key noteworthy-latex-mode-map (kbd "M-o") #'noteworthy-latex-send-position)
 
+(autoload 'noteworthy-image-paste-or-yank "noteworthy-image" nil t)
+
 (with-eval-after-load 'evil
   (evil-define-key* 'insert noteworthy-latex-mode-map
                     (kbd "TAB") #'noteworthy-latex-tab
                     (kbd "<tab>") #'noteworthy-latex-tab
                     (kbd "M-o") #'noteworthy-latex-send-position)
   (evil-define-key* 'normal noteworthy-latex-mode-map
-                    (kbd "M-o") #'noteworthy-latex-send-position))
+                    (kbd "M-o") #'noteworthy-latex-send-position
+                    ;; `p' still pastes text; it only diverts when the
+                    ;; clipboard holds an image.
+                    "p" #'noteworthy-image-paste-or-yank))
 
 (defun noteworthy-latex--enable ()
   "Wire the typing layer into this buffer."
